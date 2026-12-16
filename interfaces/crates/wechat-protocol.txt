@@ -153,7 +153,7 @@ const wechat_protocol::silk::MAX_NOTE_MS | u32 | Longest single voice note: the 
 const wechat_protocol::silk::MAX_SAMPLES | usize | MISSING DOC
 const wechat_protocol::silk::MAX_STREAM_BYTES | usize | Largest encoded stream buffer produced by [`encode`] for outgoing notes.
 const wechat_protocol::silk::SAMPLE_RATE | u32 | MISSING DOC
-const wechat_protocol::sticker_send::STICKER_SEND_CHUNK | usize | Maximum native byte continuation; the initial probe has a present empty buffer.
+const wechat_protocol::sticker_send::STICKER_SEND_CHUNK | usize | Default continuation size for short links and the original push API. Probes carry an empty buffer.
 const wechat_protocol::sticker_upload::STICKER_UPLOAD_CHUNK_BYTES | usize | Maximum plaintext bytes carried by one direct sticker upload request.
 const wechat_protocol::typing::FUNC_ID | u32 | Four-byte big-endian function identifier prefix on typing envelopes.
 const wechat_protocol::typing::RECEIVE_COMMAND | u32 | Persistent long-link command ID for inbound typing push frames.
@@ -207,6 +207,7 @@ enum wechat_protocol::favorites::FavoriteSourceType | #[non_exhaustive] enum | W
 enum wechat_protocol::favorites::FavoriteSyncScene | #[non_exhaustive] enum | Why a sync page is read, as the official client reports it to the server.
 enum wechat_protocol::favorites::FavoriteSyncSelector | #[non_exhaustive] enum | Which Favorites stream a sync page reads. Each stream has its own cursor.
 enum wechat_protocol::favorites::FavoriteTagOperation | #[non_exhaustive] enum | Whether a tag entry adds the tag to an item or removes it.
+enum wechat_protocol::media::CdnDownloadFailureCause | #[non_exhaustive] enum | Fixed cause for a CDN download failure, suitable for privacy-safe job diagnostics.
 enum wechat_protocol::media::LargeCdnRoute | enum | MISSING DOC
 enum wechat_protocol::media::LargeFileDownloadControl | enum | Only these fixed, nonsecret numeric controls can enter a stored diagnostic.
 enum wechat_protocol::media::LargeFileDownloadError | enum | Strict rejection details. Unknown keys and response bytes are never retained.
@@ -233,6 +234,7 @@ enum wechat_protocol::payments::TransferAction | enum | What to do with a receiv
 enum wechat_protocol::payments::TransferState | enum | A transfer's status in a query reply's `trans_status`.
 enum wechat_protocol::protobuf::Value | enum | MISSING DOC
 enum wechat_protocol::sticker_packs::StickerPackFeed | enum | Feed selected by the supported Linux pack-list producer.
+enum wechat_protocol::sticker_send::StickerChunkSize | #[non_exhaustive] enum | Per-request limit shared by sticker encoding and acknowledgement validation.
 enum wechat_protocol::transport::DestinationPolicy | #[non_exhaustive] enum | Which network addresses a [`NativeHttpTransport`] may connect to.
 enum wechat_protocol::transport::HttpMethod | enum | HTTP request method supported by protocol and media exchanges.
 enum wechat_protocol::transport::ReadOutcome | enum | Result of a bounded [`AsyncByteStream::read`] call.
@@ -1204,6 +1206,24 @@ field wechat_protocol::media::CdnConfig::location | core::option::Option<wechat_
 field wechat_protocol::media::CdnConfig::server_ips | alloc::vec::Vec<core::net::ip_addr::Ipv4Addr> | MISSING DOC
 field wechat_protocol::media::CdnConfig::uin | u64 | MISSING DOC
 field wechat_protocol::media::CdnConfig::version | u32 | MISSING DOC
+field wechat_protocol::media::CdnDownloadFailure::actual | core::option::Option<i64> | Fixed numeric value of the failing control or field, when applicable.
+field wechat_protocol::media::CdnDownloadFailure::cause | wechat_protocol::media::cdn_download_failure::CdnDownloadFailureCause | Why the download stopped.
+field wechat_protocol::media::CdnDownloadFailure::established_server_selected | core::option::Option<bool> | Whether earlier ranges established a server-selected video response.
+field wechat_protocol::media::CdnDownloadFailure::established_total | core::option::Option<u64> | Previously established ciphertext `totalsize`, when known before this range.
+field wechat_protocol::media::CdnDownloadFailure::field | core::option::Option<&'static str> | Fixed wire field name involved, when the failure is tied to one known field.
+field wechat_protocol::media::CdnDownloadFailure::has_response_digest | core::option::Option<bool> | Whether `rawfilemd5` was present as a valid 32-hex digest on the failing reply.
+field wechat_protocol::media::CdnDownloadFailure::istrans | core::option::Option<i64> | Fixed `istrans` value from the failing reply, when parsed.
+field wechat_protocol::media::CdnDownloadFailure::payload_bytes | core::option::Option<u64> | Reply `filedata` byte length, when present.
+field wechat_protocol::media::CdnDownloadFailure::position | u64 | Ciphertext byte offset expected for the failing range (`0` on the first chunk).
+field wechat_protocol::media::CdnDownloadFailure::reply_end | core::option::Option<u64> | Reply `rangeend`, when parsed.
+field wechat_protocol::media::CdnDownloadFailure::reply_server_selected | core::option::Option<bool> | Whether the failing range satisfied the server-selected video predicate.
+field wechat_protocol::media::CdnDownloadFailure::reply_start | core::option::Option<u64> | Reply `rangestart`, when parsed.
+field wechat_protocol::media::CdnDownloadFailure::reply_total | core::option::Option<u64> | Reply `totalsize`, when parsed.
+field wechat_protocol::media::CdnDownloadFailure::requested_end | core::option::Option<u64> | Requested inclusive `rangeend` for this range, when applicable.
+field wechat_protocol::media::CdnDownloadFailure::rsppicformat | core::option::Option<i64> | Fixed `rsppicformat` value from the failing reply, when parsed.
+field wechat_protocol::media::CdnDownloadFailure::substituteftype | core::option::Option<i64> | Fixed `substituteftype` value from the failing reply, when parsed.
+field wechat_protocol::media::CdnDownloadFailure::ver | core::option::Option<i64> | Fixed `ver` value from the failing reply, when parsed.
+field wechat_protocol::media::CdnDownloadFailure::videoformat | core::option::Option<i64> | Fixed `videoformat` value from the failing reply, when parsed.
 field wechat_protocol::media::CdnLocation::city | u32 | MISSING DOC
 field wechat_protocol::media::CdnLocation::isp | u32 | MISSING DOC
 field wechat_protocol::media::CdnLocation::province | u32 | MISSING DOC
@@ -1272,6 +1292,10 @@ field wechat_protocol::media::PreparedImageUpload::original | wechat_protocol::m
 field wechat_protocol::media::PreparedImageUpload::standard | wechat_protocol::media::PreparedVariant | MISSING DOC
 field wechat_protocol::media::PreparedImageUpload::thumbnail | wechat_protocol::media::PreparedVariant | MISSING DOC
 field wechat_protocol::media::PreparedImageUpload::width | u32 | MISSING DOC
+field wechat_protocol::media::PreparedStandardImageUpload::height | u32 | Height of the standard copy in pixels.
+field wechat_protocol::media::PreparedStandardImageUpload::standard | wechat_protocol::media::PreparedUpload | The standard copy, a JPEG or PNG.
+field wechat_protocol::media::PreparedStandardImageUpload::thumbnail | wechat_protocol::media::PreparedVariant | The thumbnail, a JPEG encrypted with the standard copy's key.
+field wechat_protocol::media::PreparedStandardImageUpload::width | u32 | Width of the standard copy in pixels.
 field wechat_protocol::media::PreparedUpload::aes_key | alloc::vec::Vec<u8> | MISSING DOC
 field wechat_protocol::media::PreparedUpload::destination | alloc::string::String | MISSING DOC
 field wechat_protocol::media::PreparedUpload::encrypted | alloc::vec::Vec<u8> | MISSING DOC
@@ -2081,16 +2105,20 @@ fn wechat_protocol::AsyncAccountRequest::send_contact_request | async fn(&mut se
 fn wechat_protocol::AsyncAccountRequest::send_file | async fn(&mut self, destination: &str, client_id: &str, created_at: u32, upload: &wechat_protocol::media::UploadedMedia, reservation: core::option::Option<&wechat_protocol::file_upload::FileUploadReservation>) -> anyhow::Result<wechat_protocol::media_send::MediaSendResult> | Submit an uploaded file.
 fn wechat_protocol::AsyncAccountRequest::send_image | async fn(&mut self, destination: &str, client_id: &str, upload: &wechat_protocol::media::UploadedImage) -> anyhow::Result<wechat_protocol::media_send::MediaSendResult> | Submit the uploaded standard and thumbnail copies, including an original when present.
 fn wechat_protocol::AsyncAccountRequest::send_image_with_group | async fn(&mut self, destination: &str, client_id: &str, upload: &wechat_protocol::media::UploadedImage, group: core::option::Option<wechat_protocol::media_send::group::MediaGroup>) -> anyhow::Result<wechat_protocol::media_send::MediaSendResult> | Submit the uploaded image copies as one item of a set of photos and videos.
+fn wechat_protocol::AsyncAccountRequest::send_image_with_options | async fn(&mut self, destination: &str, client_id: &str, upload: &wechat_protocol::media::UploadedImage, options: wechat_protocol::media_send::quote::MediaSendOptions) -> anyhow::Result<wechat_protocol::media_send::MediaSendResult> | Submit the uploaded image copies with optional `<extcommoninfo>` metadata.
 fn wechat_protocol::AsyncAccountRequest::send_location_guarded | async fn<F>(&mut self, destination: &str, content_xml: &str, created_at: u32, client_message_id: u32, before_submit: F) -> anyhow::Result<wechat_protocol::wire::TextSendResult> where F: core::ops::function::FnOnce() -> anyhow::Result<()> + wechat_protocol::transport::MaybeSend + 'static | Submit one static location message (`Type` 48) with a final check right before transport handoff.
 fn wechat_protocol::AsyncAccountRequest::send_pat | async fn(&mut self, chat: &str, patted: &str, client_id: &str) -> anyhow::Result<wechat_protocol::pat::SendPatResponse> | Send one pat. A lost reply is an uncertain outcome; never retry it.
 fn wechat_protocol::AsyncAccountRequest::send_quote | async fn(&mut self, destination: &str, client_id: &str, created_at: u32, content: &str, source: core::option::Option<&str>) -> anyhow::Result<wechat_protocol::media_send::MediaSendResult> | Send one quoted reply.
 fn wechat_protocol::AsyncAccountRequest::send_share | async fn(&mut self, destination: &str, client_id: &str, created_at: u32, content: &str) -> anyhow::Result<wechat_protocol::media_send::MediaSendResult> | Send one shared app message.
 fn wechat_protocol::AsyncAccountRequest::send_sticker_chunk_raw | async fn(&mut self, chunk: &wechat_protocol::sticker_send::StickerSendChunk<'_>) -> anyhow::Result<alloc::vec::Vec<u8>> | Submit one journaled probe or byte continuation for a single sticker send.
+fn wechat_protocol::AsyncAccountRequest::send_sticker_chunk_with_quote_raw | async fn(&mut self, chunk: &wechat_protocol::sticker_send::StickerSendChunk<'_>, quote: core::option::Option<wechat_protocol::media_send::quote::MediaQuote>) -> anyhow::Result<alloc::vec::Vec<u8>> | Submit one journaled probe or byte continuation for a single sticker send, optionally carrying a compact reply reference.
 fn wechat_protocol::AsyncAccountRequest::send_text | async fn(&mut self, destination: &str, content: &str, options: wechat_protocol::client::account::TextSendOptions) -> anyhow::Result<wechat_protocol::wire::TextSendResult> | Submit one text message.
 fn wechat_protocol::AsyncAccountRequest::send_text_guarded | async fn<F>(&mut self, destination: &str, content: &str, options: wechat_protocol::client::account::TextSendOptions, before_submit: F) -> anyhow::Result<wechat_protocol::wire::TextSendResult> where F: core::ops::function::FnOnce() -> anyhow::Result<()> + wechat_protocol::transport::MaybeSend + 'static | Submit one text message with a final check right before transport handoff.
 fn wechat_protocol::AsyncAccountRequest::send_video | async fn(&mut self, destination: &str, client_id: &str, upload: &wechat_protocol::media::UploadedVideo, seconds: u32) -> anyhow::Result<wechat_protocol::media_send::MediaSendResult> | Submit an uploaded video.
 fn wechat_protocol::AsyncAccountRequest::send_video_with_group | async fn(&mut self, destination: &str, client_id: &str, upload: &wechat_protocol::media::UploadedVideo, seconds: u32, group: core::option::Option<wechat_protocol::media_send::group::MediaGroup>) -> anyhow::Result<wechat_protocol::media_send::MediaSendResult> | Submit an uploaded video as one item of a set of photos and videos.
+fn wechat_protocol::AsyncAccountRequest::send_video_with_options | async fn(&mut self, destination: &str, client_id: &str, upload: &wechat_protocol::media::UploadedVideo, seconds: u32, options: wechat_protocol::media_send::quote::MediaSendOptions) -> anyhow::Result<wechat_protocol::media_send::MediaSendResult> | Submit an uploaded video with optional `<extcommoninfo>` metadata.
 fn wechat_protocol::AsyncAccountRequest::send_voice | async fn(&mut self, destination: &str, client_id: &str, created_at: u32, duration_ms: u32, encoded: &[u8]) -> anyhow::Result<wechat_protocol::media_send::MediaSendResult> | Upload and submit one encoded voice note.
+fn wechat_protocol::AsyncAccountRequest::send_voice_with_quote | async fn(&mut self, destination: &str, client_id: &str, created_at: u32, duration_ms: u32, encoded: &[u8], quote: core::option::Option<wechat_protocol::media_send::quote::MediaQuote>) -> anyhow::Result<wechat_protocol::media_send::MediaSendResult> | Upload and submit one encoded voice note, optionally carrying a compact reply reference.
 fn wechat_protocol::AsyncAccountRequest::set_sticker_pack_membership_raw | async fn(&mut self, id: &str, added: bool) -> anyhow::Result<alloc::vec::Vec<u8>> | Submit one journaled eligible-free membership change and return the raw reply.
 fn wechat_protocol::AsyncAccountRequest::sticker_pack_acquisition_raw | async fn(&mut self, id: &str) -> anyhow::Result<alloc::vec::Vec<u8>> | Acquire one archive locator without changing pack membership; return the raw reply.
 fn wechat_protocol::AsyncAccountRequest::sticker_pack_captions_raw | async fn(&mut self, id: &str) -> anyhow::Result<alloc::vec::Vec<u8>> | Read localized caption rows for one product as raw reply bytes.
@@ -2105,6 +2133,8 @@ fn wechat_protocol::AsyncPushConnection::close | async fn(self) -> anyhow::Resul
 fn wechat_protocol::AsyncPushConnection::heartbeat | async fn(&mut self, cursor: &[u8]) -> anyhow::Result<wechat_protocol::wire::Heartbeat> | Send a long-link heartbeat (CGI 518 / command 238) and associate the authenticated account with this persistent connection.
 fn wechat_protocol::AsyncPushConnection::poll | async fn(&mut self, timeout: core::time::Duration) -> anyhow::Result<core::option::Option<wechat_protocol::push::Notification>> | Wait up to `timeout` (at most 300s) for the next push notification while observing account shutdown and credential renewals promptly.
 fn wechat_protocol::AsyncPushConnection::send_sticker_chunk_raw | async fn(&mut self, chunk: &wechat_protocol::sticker_send::StickerSendChunk<'_>) -> anyhow::Result<alloc::vec::Vec<u8>> | Submit one journaled sticker probe or byte continuation on this long link, returning raw bytes for durable retention before validating.
+fn wechat_protocol::AsyncPushConnection::send_sticker_chunk_raw_with_size | async fn(&mut self, chunk: &wechat_protocol::sticker_send::StickerSendChunk<'_>, size: wechat_protocol::sticker_send::StickerChunkSize) -> anyhow::Result<alloc::vec::Vec<u8>> | Submit one journaled sticker probe or byte continuation on this long link, encoded with `size`. Retain the raw reply before validating it with the same size's `decode_acknowledgement`.
+fn wechat_protocol::AsyncPushConnection::send_sticker_chunk_with_quote_raw | async fn(&mut self, chunk: &wechat_protocol::sticker_send::StickerSendChunk<'_>, size: wechat_protocol::sticker_send::StickerChunkSize, quote: core::option::Option<wechat_protocol::media_send::quote::MediaQuote>) -> anyhow::Result<alloc::vec::Vec<u8>> | Submit one journaled sticker probe or byte continuation on this long link, encoded with `size` and optionally carrying a compact reply reference. Retain the raw reply before validating it with the same size's `decode_acknowledgement`.
 fn wechat_protocol::AsyncPushConnection::send_typing | async fn(&mut self, status: wechat_protocol::typing::TypingStatus, receiver: &str, ticket: &[u8]) -> anyhow::Result<u32> | Send a one-way typing or voice-recording indicator frame (`cmdId = 636`) on this long link without awaiting a reply.
 fn wechat_protocol::AsyncPushConnection::sync | async fn(&mut self, cursor: &[u8], scene: u32) -> anyhow::Result<wechat_protocol::wire::SyncBatch> | Fetch one NewSync page over this long-link connection (CGI 138 / command 121).
 fn wechat_protocol::CdnHttpStatus::find | fn(error: &anyhow::Error) -> core::option::Option<&Self> | Find this error anywhere in an error and its causes.
@@ -2216,17 +2246,21 @@ fn wechat_protocol::NativeClient::send_contact_request | async fn(&self, input: 
 fn wechat_protocol::NativeClient::send_file | async fn(&self, destination: &str, client_id: &str, created_at: u32, upload: &wechat_protocol::media::UploadedMedia, reservation: core::option::Option<&wechat_protocol::file_upload::FileUploadReservation>) -> anyhow::Result<wechat_protocol::media_send::MediaSendResult> | MISSING DOC
 fn wechat_protocol::NativeClient::send_image | async fn(&self, destination: &str, client_id: &str, upload: &wechat_protocol::media::UploadedImage) -> anyhow::Result<wechat_protocol::media_send::MediaSendResult> | Submit the uploaded standard and thumbnail copies, including an original when present.
 fn wechat_protocol::NativeClient::send_image_with_group | async fn(&self, destination: &str, client_id: &str, upload: &wechat_protocol::media::UploadedImage, group: core::option::Option<wechat_protocol::media_send::group::MediaGroup>) -> anyhow::Result<wechat_protocol::media_send::MediaSendResult> | Submit the uploaded image copies as one item of `group`, the set of photos and videos WeChat shows together; `None` sends an ordinary photo. Send the items of a set one after another, each with its own client ID and the same `group`.
+fn wechat_protocol::NativeClient::send_image_with_options | async fn(&self, destination: &str, client_id: &str, upload: &wechat_protocol::media::UploadedImage, options: wechat_protocol::media_send::quote::MediaSendOptions) -> anyhow::Result<wechat_protocol::media_send::MediaSendResult> | Submit the uploaded image copies with optional `<extcommoninfo>` metadata (a media set, a compact reply reference, or both on the first item of a replying set).
 fn wechat_protocol::NativeClient::send_location | async fn(&self, destination: &str, content_xml: &str, created_at: u32, client_message_id: u32) -> anyhow::Result<wechat_protocol::wire::TextSendResult> | Submit one static location message (`Type` 48) over CGI `522` (`/cgi-bin/micromsg-bin/newsendmsg`). No automatic renewal or retry is performed.
 fn wechat_protocol::NativeClient::send_location_guarded | #[cfg(not(target_arch = \"wasm32\"))] async fn<F>(&self, destination: &str, content_xml: &str, created_at: u32, client_message_id: u32, before_submit: F) -> anyhow::Result<wechat_protocol::wire::TextSendResult> where F: core::ops::function::FnOnce() -> anyhow::Result<()> + core::marker::Send + 'static | Submit one static location message (`Type` 48) with a final pre-submission guard invoked right before transport handoff. No automatic renewal or retry is performed.
 fn wechat_protocol::NativeClient::send_pat | async fn(&self, chat: &str, patted: &str, client_id: &str) -> anyhow::Result<wechat_protocol::pat::SendPatResponse> | Send one pat: `chat` is the peer in a direct chat or the chatroom in a group, `patted` the member being patted. A lost reply is an uncertain outcome; never retry it. The reply carries the server-worded sysmsg and the pat's server message ID, which the sender's devices don't get through sync.
 fn wechat_protocol::NativeClient::send_quote | async fn(&self, destination: &str, client_id: &str, created_at: u32, content: &str, source: core::option::Option<&str>) -> anyhow::Result<wechat_protocol::media_send::MediaSendResult> | MISSING DOC
 fn wechat_protocol::NativeClient::send_share | async fn(&self, destination: &str, client_id: &str, created_at: u32, content: &str) -> anyhow::Result<wechat_protocol::media_send::MediaSendResult> | MISSING DOC
 fn wechat_protocol::NativeClient::send_sticker_chunk_raw | async fn(&self, chunk: &wechat_protocol::sticker_send::StickerSendChunk<'_>) -> anyhow::Result<alloc::vec::Vec<u8>> | Submit one journaled probe or byte continuation for a single sticker send on the short link. Retain the raw reply before validating it.
+fn wechat_protocol::NativeClient::send_sticker_chunk_with_quote_raw | async fn(&self, chunk: &wechat_protocol::sticker_send::StickerSendChunk<'_>, quote: core::option::Option<wechat_protocol::media_send::quote::MediaQuote>) -> anyhow::Result<alloc::vec::Vec<u8>> | Submit one journaled probe or byte continuation for a single sticker send on the short link, optionally carrying a compact reply reference. Retain the raw reply before validating it.
 fn wechat_protocol::NativeClient::send_text | async fn(&self, destination: &str, content: &str, options: wechat_protocol::client::account::TextSendOptions) -> anyhow::Result<wechat_protocol::wire::TextSendResult> | Submit one text message without automatic renewal or retry. Inspect both receipt correlation fields and acceptance before reporting success.
 fn wechat_protocol::NativeClient::send_text_guarded | #[cfg(not(target_arch = \"wasm32\"))] async fn<F>(&self, destination: &str, content: &str, options: wechat_protocol::client::account::TextSendOptions, before_submit: F) -> anyhow::Result<wechat_protocol::wire::TextSendResult> where F: core::ops::function::FnOnce() -> anyhow::Result<()> + core::marker::Send + 'static | Submit one text message with a final pre-submission guard invoked right before transport handoff. No automatic renewal or retry is performed.
 fn wechat_protocol::NativeClient::send_video | async fn(&self, destination: &str, client_id: &str, upload: &wechat_protocol::media::UploadedVideo, play_seconds: u32) -> anyhow::Result<wechat_protocol::media_send::MediaSendResult> | MISSING DOC
 fn wechat_protocol::NativeClient::send_video_with_group | async fn(&self, destination: &str, client_id: &str, upload: &wechat_protocol::media::UploadedVideo, play_seconds: u32, group: core::option::Option<wechat_protocol::media_send::group::MediaGroup>) -> anyhow::Result<wechat_protocol::media_send::MediaSendResult> | Submit an uploaded video as one item of `group`, the set of photos and videos WeChat shows together; `None` sends an ordinary video.
-fn wechat_protocol::NativeClient::send_voice | async fn(&self, destination: &str, client_id: &str, created_at: u32, duration_ms: u32, encoded: &[u8]) -> anyhow::Result<wechat_protocol::media_send::MediaSendResult> | MISSING DOC
+fn wechat_protocol::NativeClient::send_video_with_options | async fn(&self, destination: &str, client_id: &str, upload: &wechat_protocol::media::UploadedVideo, play_seconds: u32, options: wechat_protocol::media_send::quote::MediaSendOptions) -> anyhow::Result<wechat_protocol::media_send::MediaSendResult> | Submit an uploaded video with optional `<extcommoninfo>` metadata (a media set, a compact reply reference, or both on the first item of a replying set).
+fn wechat_protocol::NativeClient::send_voice | async fn(&self, destination: &str, client_id: &str, created_at: u32, duration_ms: u32, encoded: &[u8]) -> anyhow::Result<wechat_protocol::media_send::MediaSendResult> | Upload and submit one encoded voice note.
+fn wechat_protocol::NativeClient::send_voice_with_quote | async fn(&self, destination: &str, client_id: &str, created_at: u32, duration_ms: u32, encoded: &[u8], quote: core::option::Option<wechat_protocol::media_send::quote::MediaQuote>) -> anyhow::Result<wechat_protocol::media_send::MediaSendResult> | Upload and submit one encoded voice note, optionally carrying a compact reply reference (`<extcommoninfo><refermsg>`) in CGI 127 field 24 on every upload piece.
 fn wechat_protocol::NativeClient::set_sticker_pack_membership_raw | async fn(&self, id: &str, added: bool) -> anyhow::Result<alloc::vec::Vec<u8>> | Submit a single journaled eligible-free membership intent and retain the raw acknowledgement before interpreting acceptance. No automatic retry.
 fn wechat_protocol::NativeClient::shutdown | async fn(&self) -> anyhow::Result<()> | Stop account-bound admission and wait for admitted network workers to finish. Cancelling this future does not reopen admission.
 fn wechat_protocol::NativeClient::start_profile_qr_login_async | async fn(&self, device: wechat_protocol::client::DeviceProfile, computer_name: &str, key_info: &[u8]) -> anyhow::Result<wechat_protocol::client::LoginAttempt> | Asynchronously request one QR challenge for an existing installation while retaining its selected key-info.
@@ -2682,12 +2716,16 @@ fn wechat_protocol::media::CdnClient::upload_image_with_progress_async | async f
 fn wechat_protocol::media::CdnClient::upload_large_file_from_source_with_progress_async | async fn(&self, prepared: &wechat_protocol::media::upload_source::PreparedAsyncUpload, task_id: u64, http: &dyn wechat_protocol::transport::HttpTransport, clock: &dyn wechat_protocol::transport::Clock, progress: impl core::ops::function::FnMut(u64, core::option::Option<u64>) -> anyhow::Result<()>) -> anyhow::Result<wechat_protocol::media::UploadedMedia> | Asynchronously upload one large ordinary file streamed from a [`PreparedAsyncUpload`] without buffering the full ciphertext in memory.
 fn wechat_protocol::media::CdnClient::upload_large_file_with_progress_async | async fn(&self, prepared: &wechat_protocol::media::PreparedUpload, task_id: u64, http: &dyn wechat_protocol::transport::HttpTransport, clock: &dyn wechat_protocol::transport::Clock, progress: impl core::ops::function::FnMut(u64, core::option::Option<u64>) -> anyhow::Result<()>) -> anyhow::Result<wechat_protocol::media::UploadedMedia> | Asynchronously upload one large ordinary file using previously persisted source/key material and a pluggable [`HttpTransport`] and [`Clock`].
 fn wechat_protocol::media::CdnClient::upload_source_with_progress_async | async fn(&self, prepared: &wechat_protocol::media::upload_source::PreparedAsyncUpload, http: &dyn wechat_protocol::transport::HttpTransport, clock: &dyn wechat_protocol::transport::Clock, progress: impl core::ops::function::FnMut(u64, core::option::Option<u64>) -> anyhow::Result<()>) -> anyhow::Result<wechat_protocol::media::UploadedMedia> | Asynchronously upload an object streamed from a [`PreparedAsyncUpload`] in steps without buffering the full ciphertext in memory.
+fn wechat_protocol::media::CdnClient::upload_standard_image_async | async fn(&self, p: &wechat_protocol::media::PreparedStandardImageUpload, http: &dyn wechat_protocol::transport::HttpTransport, clock: &dyn wechat_protocol::transport::Clock) -> anyhow::Result<wechat_protocol::media::UploadedImage> | Asynchronously upload an image without an original: its standard copy and thumbnail.
+fn wechat_protocol::media::CdnClient::upload_standard_image_with_progress_async | async fn(&self, p: &wechat_protocol::media::PreparedStandardImageUpload, http: &dyn wechat_protocol::transport::HttpTransport, clock: &dyn wechat_protocol::transport::Clock, progress: impl core::ops::function::FnMut(u64, core::option::Option<u64>) -> anyhow::Result<()>) -> anyhow::Result<wechat_protocol::media::UploadedImage> | Asynchronously upload an image without an original while reporting cumulative encrypted standard-copy bytes sent.
 fn wechat_protocol::media::CdnClient::upload_video_async | async fn(&self, p: &wechat_protocol::media::PreparedVideoUpload, http: &dyn wechat_protocol::transport::HttpTransport, clock: &dyn wechat_protocol::transport::Clock) -> anyhow::Result<wechat_protocol::media::UploadedVideo> | Asynchronously upload a video's prepared playback and thumbnail copies using a pluggable [`HttpTransport`] and [`Clock`].
 fn wechat_protocol::media::CdnClient::upload_video_original_from_source_with_progress_async | async fn(&self, prepared: &wechat_protocol::media::upload_source::PreparedAsyncUpload, task_id: u64, http: &dyn wechat_protocol::transport::HttpTransport, clock: &dyn wechat_protocol::transport::Clock, progress: impl core::ops::function::FnMut(u64, core::option::Option<u64>) -> anyhow::Result<()>) -> anyhow::Result<wechat_protocol::media::UploadedMedia> | Asynchronously upload an unmodified original video streamed from a [`PreparedAsyncUpload`].
 fn wechat_protocol::media::CdnClient::upload_video_original_with_progress_async | async fn(&self, prepared: &wechat_protocol::media::PreparedUpload, task_id: u64, http: &dyn wechat_protocol::transport::HttpTransport, clock: &dyn wechat_protocol::transport::Clock, progress: impl core::ops::function::FnMut(u64, core::option::Option<u64>) -> anyhow::Result<()>) -> anyhow::Result<wechat_protocol::media::UploadedMedia> | Asynchronously upload an unmodified original video as a separate type-4 object using a pluggable [`HttpTransport`] and [`Clock`].
 fn wechat_protocol::media::CdnClient::upload_video_with_progress_async | async fn(&self, p: &wechat_protocol::media::PreparedVideoUpload, http: &dyn wechat_protocol::transport::HttpTransport, clock: &dyn wechat_protocol::transport::Clock, progress: impl core::ops::function::FnMut(u64, core::option::Option<u64>) -> anyhow::Result<()>) -> anyhow::Result<wechat_protocol::media::UploadedVideo> | Asynchronously upload a video's prepared copies while reporting cumulative encrypted bytes sent.
 fn wechat_protocol::media::CdnClient::upload_with_progress_async | async fn(&self, prepared: &wechat_protocol::media::PreparedUpload, http: &dyn wechat_protocol::transport::HttpTransport, clock: &dyn wechat_protocol::transport::Clock, progress: impl core::ops::function::FnMut(u64, core::option::Option<u64>) -> anyhow::Result<()>) -> anyhow::Result<wechat_protocol::media::UploadedMedia> | Asynchronously upload one prepared in-memory media object while reporting cumulative encrypted bytes sent before each chunk.
 fn wechat_protocol::media::CdnConfig::validate | fn(&self) -> anyhow::Result<()> | MISSING DOC
+fn wechat_protocol::media::CdnDownloadFailure::find | fn(error: &anyhow::Error) -> core::option::Option<&Self> | Find this failure anywhere in an error and its causes.
+fn wechat_protocol::media::CdnDownloadFailureCause::as_str | const fn(self) -> &'static str | Fixed snake_case name, as recorded in job diagnostics.
 fn wechat_protocol::media::ChannelsRangeSink::chunk | required fn<'a>(&'a mut self, bytes: alloc::vec::Vec<u8>) -> wechat_protocol::transport::TransportFuture<'a, anyhow::Result<()>> | Receive the next decoded chunk of video bytes in stream order.
 fn wechat_protocol::media::ChannelsRangeSink::head | required fn<'a>(&'a mut self, head: wechat_protocol::media::channels_video::ChannelsRangeHead) -> wechat_protocol::transport::TransportFuture<'a, anyhow::Result<()>> | Receive verified response metadata before any decoded body chunks arrive.
 fn wechat_protocol::media::DownloadedMedia::into_parts | fn(self) -> (alloc::vec::Vec<u8>, wechat_protocol::media::DownloadReceipt) | The bytes and the receipt describing them.
@@ -2700,8 +2738,10 @@ fn wechat_protocol::media::PreparedAsyncUpload::encrypted_len | fn(&self) -> usi
 fn wechat_protocol::media::PreparedAsyncUpload::from_file | #[cfg(not(target_arch = \"wasm32\"))] fn(file: std::fs::File, length: u64, md5: &str, sha256: &str, kind: wechat_protocol::media::MediaQuality, file_name: &str, destination: &str, key: &[u8], file_key: &str) -> anyhow::Result<Self> | Prepare an upload read from a private `file` through [`FileUploadSource`]. `length`, `md5` and `sha256` describe the file; the caller computed them while writing it. A file of another length is refused now, and changed bytes before the final block is sent.
 fn wechat_protocol::media::PreparedAsyncUpload::new | fn(source: alloc::sync::Arc<dyn wechat_protocol::media::upload_source::AsyncUploadSource>, length: u64, md5: &str, sha256: &str, kind: wechat_protocol::media::MediaQuality, file_name: &str, destination: &str, key: &[u8], file_key: &str) -> anyhow::Result<Self> | Prepare an upload backed by `source`. `length`, `md5`, and `sha256` describe the immutable plaintext; changed bytes are rejected before the final block is emitted.
 fn wechat_protocol::media::PreparedAsyncUpload::to_memory | async fn(&self) -> anyhow::Result<wechat_protocol::media::PreparedUpload> | Materialize the whole upload into memory while checking its digests.
-fn wechat_protocol::media::PreparedImageUpload::prepare | fn(original: &[u8], standard: &[u8], thumbnail: &[u8], file_name: &str, destination: &str) -> anyhow::Result<Self> | Supplied variants must be independent real JPEGs. This function decodes them fully but does not resize or invent an unsupplied representation.
-fn wechat_protocol::media::PreparedImageUpload::with_material | fn(original: &[u8], standard: &[u8], thumbnail: &[u8], file_name: &str, destination: &str, key: &[u8], file_key: &str) -> anyhow::Result<Self> | MISSING DOC
+fn wechat_protocol::media::PreparedImageUpload::prepare | fn(original: &[u8], standard: &[u8], thumbnail: &[u8], file_name: &str, destination: &str) -> anyhow::Result<Self> | Supplied copies must be independent real images. This function checks them but does not resize or invent an unsupplied representation.
+fn wechat_protocol::media::PreparedImageUpload::with_material | fn(original: &[u8], standard: &[u8], thumbnail: &[u8], file_name: &str, destination: &str, key: &[u8], file_key: &str) -> anyhow::Result<Self> | Rebuild exactly the same encrypted upload from the copies and durable upload material. The original and standard copies may be JPEG or PNG; the thumbnail is a JPEG.
+fn wechat_protocol::media::PreparedStandardImageUpload::prepare | fn(standard: &[u8], thumbnail: &[u8], file_name: &str, destination: &str) -> anyhow::Result<Self> | [`Self::with_material`] with new random upload material.
+fn wechat_protocol::media::PreparedStandardImageUpload::with_material | fn(standard: &[u8], thumbnail: &[u8], file_name: &str, destination: &str, key: &[u8], file_key: &str) -> anyhow::Result<Self> | Rebuild exactly the same encrypted upload from the copies and durable upload material. The standard copy may be a JPEG or PNG; the thumbnail is a JPEG.
 fn wechat_protocol::media::PreparedUpload::prepare | fn(raw: &[u8], kind: wechat_protocol::media::MediaQuality, file_name: &str, destination: &str) -> anyhow::Result<Self> | Generate independent upload material. Persist either this result or the source bytes and its key/file-key before the first upload request.
 fn wechat_protocol::media::PreparedUpload::with_material | fn(raw: &[u8], kind: wechat_protocol::media::MediaQuality, file_name: &str, destination: &str, key: &[u8], file_key: &str) -> anyhow::Result<Self> | Rebuild exactly the same encrypted upload from durable owned source bytes.
 fn wechat_protocol::media::PreparedVideoUpload::prepare | fn(video: &[u8], thumbnail: &[u8], file_name: &str, destination: &str) -> anyhow::Result<Self> | MISSING DOC
@@ -2723,6 +2763,7 @@ fn wechat_protocol::media::fetch_sticker_async | async fn(descriptor: &wechat_pr
 fn wechat_protocol::media::fetch_sticker_original_async | async fn(url: &str, expected_md5: &str, http: &dyn wechat_protocol::transport::HttpTransport, progress: impl core::ops::function::FnMut(u64, core::option::Option<u64>) -> anyhow::Result<()>) -> anyhow::Result<(alloc::vec::Vec<u8>, wechat_media::image::ImageInspection)> | Asynchronously fetch a sticker original whose metadata has no advertised length, enforcing the same host, size, MD5, and image checks.
 fn wechat_protocol::media::fetch_tp_media_async | async fn(descriptor: &wechat_protocol::media::tp_media::TpMediaDescriptor, http: &dyn wechat_protocol::transport::HttpTransport, clock: &dyn wechat_protocol::transport::Clock, progress: impl core::ops::function::FnMut(u64, core::option::Option<u64>) -> anyhow::Result<()>) -> anyhow::Result<wechat_protocol::media::DownloadedMedia> | Asynchronously download and decrypt an Enterprise WeChat media object into memory using a pluggable [`HttpTransport`] and [`Clock`].
 fn wechat_protocol::media::fetch_tp_media_to_async | async fn(descriptor: &wechat_protocol::media::tp_media::TpMediaDescriptor, http: &dyn wechat_protocol::transport::HttpTransport, clock: &dyn wechat_protocol::transport::Clock, progress: impl core::ops::function::FnMut(u64, core::option::Option<u64>) -> anyhow::Result<()>, sink: &mut impl wechat_protocol::media::upload_source::AsyncDownloadSink + ?core::marker::Sized) -> anyhow::Result<wechat_protocol::media::DownloadReceipt> | Asynchronously download and decrypt an Enterprise WeChat media object directly into `sink`, verifying range framing, PKCS#7 padding, size limits, and any advertised length or MD5 digest. Until this returns `Ok`, bytes written to `sink` are unverified and must be discarded on error.
+fn wechat_protocol::media::is_unreadable_cdn_reply | fn(error: &anyhow::Error) -> bool | Returns true when the error chain contains an empty or unparseable HTTP 200 CDN reply that exhausted transport retries.
 fn wechat_protocol::media::pack_cdn | fn(fields: &wechat_protocol::media::CdnFields) -> anyhow::Result<alloc::vec::Vec<u8>> | MISSING DOC
 fn wechat_protocol::media::probe_tp_media_range_async | async fn(descriptor: &wechat_protocol::media::tp_media::TpMediaDescriptor, http: &dyn wechat_protocol::transport::HttpTransport, clock: &dyn wechat_protocol::transport::Clock) -> anyhow::Result<wechat_protocol::media::cdn_range::CdnRangeProbe> | Probe an Enterprise WeChat (WeCom) encrypted HTTPS media object to learn its exact plaintext length and leading decrypted bytes without downloading the full file.
 fn wechat_protocol::media::stream_channels_video_range_async | async fn(media: &wechat_protocol::client::channels::ChannelsMedia, range: core::option::Option<(u64, core::option::Option<u64>)>, http: &dyn wechat_protocol::transport::HttpTransport, sink: &mut impl wechat_protocol::media::channels_video::ChannelsRangeSink + ?core::marker::Sized) -> anyhow::Result<wechat_protocol::media::channels_video::ChannelsDownloadFacts> | Stream one Channels video (or a byte range of it) into `sink`.
@@ -2739,11 +2780,21 @@ fn wechat_protocol::media_send::MediaGroup::id | fn(&self) -> uuid::Uuid | The s
 fn wechat_protocol::media_send::MediaGroup::media_expire_at | fn(&self) -> core::option::Option<u32> | The `<media_expire_at>` Unix time in seconds, when set.
 fn wechat_protocol::media_send::MediaGroup::new | fn(id: uuid::Uuid, count: u32) -> anyhow::Result<Self> | A set of `count` items sharing `id`, a version 4 UUID. Use a new ID for every set: the official client places an item that reuses an ID within 30 days with the earlier set, at that set's time. There is no upper limit on `count`.
 fn wechat_protocol::media_send::MediaGroup::with_media_expire_at | fn(self, unix_seconds: u32) -> Self | The same set with `<media_expire_at>`, a Unix time in seconds. The official client sets it on every item of a set to 14 days after sending. Zero leaves it out, as the official client does.
+fn wechat_protocol::media_send::MediaQuote::created_at | fn(&self) -> u32 | The quoted message's creation time, in Unix seconds.
+fn wechat_protocol::media_send::MediaQuote::new | fn(server_id: u64, created_at: u32) -> anyhow::Result<Self> | Reference the saved message with `server_id` and creation time `created_at` in Unix seconds. Both values must be nonzero, and `created_at` must fit in a positive 32-bit signed timestamp.
+fn wechat_protocol::media_send::MediaQuote::server_id | fn(&self) -> u64 | The quoted message's server message ID.
+fn wechat_protocol::media_send::MediaSendOptions::ext_common_info_xml | fn(&self) -> core::option::Option<alloc::string::String> | Combined `<extcommoninfo>` XML element for the attached metadata, or `None` when empty.
+fn wechat_protocol::media_send::MediaSendOptions::group | fn(&self) -> core::option::Option<wechat_protocol::media_send::group::MediaGroup> | The set metadata, when attached.
+fn wechat_protocol::media_send::MediaSendOptions::new | fn() -> Self | Empty options for an ordinary photo or video without a set or reply reference.
+fn wechat_protocol::media_send::MediaSendOptions::quote | fn(&self) -> core::option::Option<wechat_protocol::media_send::quote::MediaQuote> | The reply reference, when attached.
+fn wechat_protocol::media_send::MediaSendOptions::with_group | fn(self, group: wechat_protocol::media_send::group::MediaGroup) -> Self | Attach the photo or video to a set of photos and videos.
+fn wechat_protocol::media_send::MediaSendOptions::with_quote | fn(self, quote: wechat_protocol::media_send::quote::MediaQuote) -> Self | Mark the photo or video as a reply to an earlier message.
 fn wechat_protocol::media_send::VoiceUpload::accept_reply | fn(&mut self, input: &[u8]) -> anyhow::Result<core::option::Option<wechat_protocol::media_send::MediaSendResult>> | Apply the reply for the request built last. Returns the note's result after the final range, or `None` when the next range must be sent. A rejection after an earlier range was accepted needs review, because the server already holds part of the note under this client message ID.
 fn wechat_protocol::media_send::VoiceUpload::is_final | fn(&self) -> bool | Whether the next request carries the last range and the end flag.
-fn wechat_protocol::media_send::VoiceUpload::new | fn(destination: &'a str, client_id: &'a str, created_at: u32, duration_ms: u32, encoded: &'a [u8]) -> anyhow::Result<Self> | MISSING DOC
+fn wechat_protocol::media_send::VoiceUpload::new | fn(destination: &'a str, client_id: &'a str, created_at: u32, duration_ms: u32, encoded: &'a [u8]) -> anyhow::Result<Self> | Validate a bounded SILK voice note and start an `uploadvoice` submission at offset 0.
 fn wechat_protocol::media_send::VoiceUpload::request | fn(&self, state: &wechat_protocol::client::AccountState) -> anyhow::Result<alloc::vec::Vec<u8>> | Build the request for the next unsent range.
 fn wechat_protocol::media_send::VoiceUpload::request_count | fn(&self) -> usize | Number of requests needed for the whole note.
+fn wechat_protocol::media_send::VoiceUpload::with_quote | fn(self, quote: wechat_protocol::media_send::quote::MediaQuote) -> Self | Attach a compact reply reference (`<extcommoninfo><refermsg>`) carried in CGI 127 field 24 on every upload piece of this voice note.
 fn wechat_protocol::media_send::decode_file_send | fn(input: &[u8], client_id: &str) -> anyhow::Result<wechat_protocol::media_send::MediaSendResult> | MISSING DOC
 fn wechat_protocol::media_send::decode_file_send_correlated | fn(input: &[u8], client_id: &str, sender: &str, destination: &str, aes_key: &[u8]) -> anyhow::Result<wechat_protocol::media_send::MediaSendResult> | Correlate the final reply for a reserved file with its submitted intent.
 fn wechat_protocol::media_send::decode_image_send | fn(input: &[u8], client_id: &str, sender: &str, destination: &str) -> anyhow::Result<wechat_protocol::media_send::MediaSendResult> | MISSING DOC
@@ -2932,6 +2983,7 @@ fn wechat_protocol::sticker_packs::sticker_pack_captions_request | fn(state: &we
 fn wechat_protocol::sticker_packs::sticker_pack_detail_request | fn(state: &wechat_protocol::client::AccountState, id: &str) -> anyhow::Result<alloc::vec::Vec<u8>> | Encode detail read; field4 is signed int32 minus one, not uint32 max.
 fn wechat_protocol::sticker_packs::sticker_pack_list_request | fn(state: &wechat_protocol::client::AccountState, feed: wechat_protocol::sticker_packs::StickerPackFeed, cursor: &[u8]) -> anyhow::Result<alloc::vec::Vec<u8>> | Encode an initial or continuation feed read with native mode/context pairs.
 fn wechat_protocol::sticker_packs::sticker_pack_membership_request | fn(state: &wechat_protocol::client::AccountState, id: &str, added: bool) -> anyhow::Result<alloc::vec::Vec<u8>> | Encode free-pack membership. This is neither a purchase nor content download.
+fn wechat_protocol::sticker_send::StickerChunkSize::decode_acknowledgement | fn(self, raw: &[u8], chunk: &wechat_protocol::sticker_send::StickerSendChunk<'_>) -> anyhow::Result<wechat_protocol::sticker_send::StickerSendAcknowledgement> | Validate a retained reply using the same limit used to submit this piece.
 fn wechat_protocol::sticker_send::decode_sticker_send_acknowledgement | fn(raw: &[u8], chunk: &wechat_protocol::sticker_send::StickerSendChunk<'_>) -> anyhow::Result<wechat_protocol::sticker_send::StickerSendAcknowledgement> | Validate cardinality, returns, identity, total and source range correlation. Retain raw bytes before calling. A decoding failure leaves submission uncertain.
 fn wechat_protocol::sticker_send::sticker_send_request | fn(state: &wechat_protocol::client::AccountState, chunk: &wechat_protocol::sticker_send::StickerSendChunk<'_>) -> anyhow::Result<alloc::vec::Vec<u8>> | Encode a sticker send chunk after the caller validates the complete sticker and identity, using [`sticker_wire_type`] for field 5 (`1` PNG, `5` JPEG, `2` GIF/WXGF). Field4 is a nested buffer, not raw bytes; no source rehash occurs per chunk.
 fn wechat_protocol::sticker_send::sticker_wire_type | fn(bytes: &[u8]) -> i32 | Official CGI 175 (`sendemoji`) and `<emoji type="...">` format code derived from verified sticker bytes: PNG is `1`, JPEG is `5`, and GIF, WXGF or any other fallback is `2`.
@@ -3203,6 +3255,8 @@ impl core::clone::Clone for wechat_protocol::forward::RecordReferMsgItem | impl 
 impl core::clone::Clone for wechat_protocol::forward::RecordWebUrlItem | impl | -
 impl core::clone::Clone for wechat_protocol::location::StaticLocation | impl | -
 impl core::clone::Clone for wechat_protocol::media::CdnConfig | impl | -
+impl core::clone::Clone for wechat_protocol::media::CdnDownloadFailure | impl | -
+impl core::clone::Clone for wechat_protocol::media::CdnDownloadFailureCause | impl | -
 impl core::clone::Clone for wechat_protocol::media::CdnLocation | impl | -
 impl core::clone::Clone for wechat_protocol::media::CdnRangeProbe | impl | -
 impl core::clone::Clone for wechat_protocol::media::ChannelsDownloadFacts | impl | -
@@ -3219,6 +3273,7 @@ impl core::clone::Clone for wechat_protocol::media::MediaDescriptor | impl | -
 impl core::clone::Clone for wechat_protocol::media::MediaQuality | impl | -
 impl core::clone::Clone for wechat_protocol::media::PreparedAsyncUpload | impl | -
 impl core::clone::Clone for wechat_protocol::media::PreparedImageUpload | impl | -
+impl core::clone::Clone for wechat_protocol::media::PreparedStandardImageUpload | impl | -
 impl core::clone::Clone for wechat_protocol::media::PreparedUpload | impl | -
 impl core::clone::Clone for wechat_protocol::media::PreparedVariant | impl | -
 impl core::clone::Clone for wechat_protocol::media::PreparedVideoUpload | impl | -
@@ -3232,6 +3287,8 @@ impl core::clone::Clone for wechat_protocol::media::UploadedVideo | impl | -
 impl core::clone::Clone for wechat_protocol::media::VideoRepresentationMismatch | impl | -
 impl core::clone::Clone for wechat_protocol::media::VoiceCdnDescriptor | impl | -
 impl core::clone::Clone for wechat_protocol::media_send::MediaGroup | impl | -
+impl core::clone::Clone for wechat_protocol::media_send::MediaQuote | impl | -
+impl core::clone::Clone for wechat_protocol::media_send::MediaSendOptions | impl | -
 impl core::clone::Clone for wechat_protocol::media_send::MediaSendResult | impl | -
 impl core::clone::Clone for wechat_protocol::media_send::SendStatus | impl | -
 impl core::clone::Clone for wechat_protocol::mmtls::Record | impl | -
@@ -3335,6 +3392,7 @@ impl core::clone::Clone for wechat_protocol::sticker_packs::StickerPackFeed | im
 impl core::clone::Clone for wechat_protocol::sticker_packs::StickerPackItem | impl | -
 impl core::clone::Clone for wechat_protocol::sticker_packs::StickerPackPage | impl | -
 impl core::clone::Clone for wechat_protocol::sticker_packs::StickerPackSummary | impl | -
+impl core::clone::Clone for wechat_protocol::sticker_send::StickerChunkSize | impl | -
 impl core::clone::Clone for wechat_protocol::sticker_upload::StickerUploadAcknowledgement | impl | -
 impl core::clone::Clone for wechat_protocol::transport::CertificateNameMismatch | impl | -
 impl core::clone::Clone for wechat_protocol::transport::DestinationPolicy | impl | -
@@ -3493,6 +3551,8 @@ impl core::cmp::Eq for wechat_protocol::forward::RecordDataItem | impl | -
 impl core::cmp::Eq for wechat_protocol::forward::RecordLocationItem | impl | -
 impl core::cmp::Eq for wechat_protocol::forward::RecordReferMsgItem | impl | -
 impl core::cmp::Eq for wechat_protocol::forward::RecordWebUrlItem | impl | -
+impl core::cmp::Eq for wechat_protocol::media::CdnDownloadFailure | impl | -
+impl core::cmp::Eq for wechat_protocol::media::CdnDownloadFailureCause | impl | -
 impl core::cmp::Eq for wechat_protocol::media::CdnRangeProbe | impl | -
 impl core::cmp::Eq for wechat_protocol::media::ChannelsDownloadFacts | impl | -
 impl core::cmp::Eq for wechat_protocol::media::ChannelsRangeHead | impl | -
@@ -3506,6 +3566,8 @@ impl core::cmp::Eq for wechat_protocol::media::RangeUnsupported | impl | -
 impl core::cmp::Eq for wechat_protocol::media::SourceEvidence | impl | -
 impl core::cmp::Eq for wechat_protocol::media::VideoRepresentationMismatch | impl | -
 impl core::cmp::Eq for wechat_protocol::media_send::MediaGroup | impl | -
+impl core::cmp::Eq for wechat_protocol::media_send::MediaQuote | impl | -
+impl core::cmp::Eq for wechat_protocol::media_send::MediaSendOptions | impl | -
 impl core::cmp::Eq for wechat_protocol::media_send::SendStatus | impl | -
 impl core::cmp::Eq for wechat_protocol::moments::CommentKind | impl | -
 impl core::cmp::Eq for wechat_protocol::moments::CommentRequest | impl | -
@@ -3588,6 +3650,7 @@ impl core::cmp::Eq for wechat_protocol::red_packets::RedPacketOpenRequest | impl
 impl core::cmp::Eq for wechat_protocol::red_packets::RedPacketRealNameInfo | impl | -
 impl core::cmp::Eq for wechat_protocol::red_packets::RedPacketReceiveReply | impl | -
 impl core::cmp::Eq for wechat_protocol::red_packets::RedPacketRef | impl | -
+impl core::cmp::Eq for wechat_protocol::sticker_send::StickerChunkSize | impl | -
 impl core::cmp::Eq for wechat_protocol::transport::CertificateNameMismatch | impl | -
 impl core::cmp::Eq for wechat_protocol::transport::DestinationPolicy | impl | -
 impl core::cmp::Eq for wechat_protocol::transport::HttpMethod | impl | -
@@ -3733,6 +3796,8 @@ impl core::cmp::PartialEq for wechat_protocol::forward::RecordLocationItem | imp
 impl core::cmp::PartialEq for wechat_protocol::forward::RecordReferMsgItem | impl | -
 impl core::cmp::PartialEq for wechat_protocol::forward::RecordWebUrlItem | impl | -
 impl core::cmp::PartialEq for wechat_protocol::location::StaticLocation | impl | -
+impl core::cmp::PartialEq for wechat_protocol::media::CdnDownloadFailure | impl | -
+impl core::cmp::PartialEq for wechat_protocol::media::CdnDownloadFailureCause | impl | -
 impl core::cmp::PartialEq for wechat_protocol::media::CdnRangeProbe | impl | -
 impl core::cmp::PartialEq for wechat_protocol::media::ChannelsDownloadFacts | impl | -
 impl core::cmp::PartialEq for wechat_protocol::media::ChannelsRangeHead | impl | -
@@ -3746,6 +3811,8 @@ impl core::cmp::PartialEq for wechat_protocol::media::RangeUnsupported | impl | 
 impl core::cmp::PartialEq for wechat_protocol::media::SourceEvidence | impl | -
 impl core::cmp::PartialEq for wechat_protocol::media::VideoRepresentationMismatch | impl | -
 impl core::cmp::PartialEq for wechat_protocol::media_send::MediaGroup | impl | -
+impl core::cmp::PartialEq for wechat_protocol::media_send::MediaQuote | impl | -
+impl core::cmp::PartialEq for wechat_protocol::media_send::MediaSendOptions | impl | -
 impl core::cmp::PartialEq for wechat_protocol::media_send::SendStatus | impl | -
 impl core::cmp::PartialEq for wechat_protocol::moments::CommentKind | impl | -
 impl core::cmp::PartialEq for wechat_protocol::moments::CommentRequest | impl | -
@@ -3828,6 +3895,7 @@ impl core::cmp::PartialEq for wechat_protocol::red_packets::RedPacketOpenRequest
 impl core::cmp::PartialEq for wechat_protocol::red_packets::RedPacketRealNameInfo | impl | -
 impl core::cmp::PartialEq for wechat_protocol::red_packets::RedPacketReceiveReply | impl | -
 impl core::cmp::PartialEq for wechat_protocol::red_packets::RedPacketRef | impl | -
+impl core::cmp::PartialEq for wechat_protocol::sticker_send::StickerChunkSize | impl | -
 impl core::cmp::PartialEq for wechat_protocol::transport::CertificateNameMismatch | impl | -
 impl core::cmp::PartialEq for wechat_protocol::transport::DestinationPolicy | impl | -
 impl core::cmp::PartialEq for wechat_protocol::transport::HttpMethod | impl | -
@@ -3879,6 +3947,7 @@ impl core::default::Default for wechat_protocol::favorites::FavoriteMediaContent
 impl core::default::Default for wechat_protocol::favorites::FavoriteStoredNote | impl | -
 impl core::default::Default for wechat_protocol::forward::RecordDataItem | impl | -
 impl core::default::Default for wechat_protocol::media::ChannelsDownloadFacts | impl | -
+impl core::default::Default for wechat_protocol::media_send::MediaSendOptions | impl | -
 impl core::default::Default for wechat_protocol::moments::PostChannelsLive | impl | -
 impl core::default::Default for wechat_protocol::moments::PostChannelsMedia | impl | -
 impl core::default::Default for wechat_protocol::moments::PostChannelsVideo | impl | -
@@ -3917,6 +3986,7 @@ impl core::default::Default for wechat_protocol::red_packets::RedPacketJumpRemin
 impl core::default::Default for wechat_protocol::red_packets::RedPacketOpenReply | impl | -
 impl core::default::Default for wechat_protocol::red_packets::RedPacketRealNameInfo | impl | -
 impl core::default::Default for wechat_protocol::red_packets::RedPacketReceiveReply | impl | -
+impl core::default::Default for wechat_protocol::sticker_send::StickerChunkSize | impl | -
 impl core::default::Default for wechat_protocol::transport::SystemClock | impl | -
 impl core::default::Default for wechat_protocol::transport::TokioStreamTransport | impl | -
 impl core::error::Error for wechat_protocol::AccountInterrupted | impl | -
@@ -3928,6 +3998,7 @@ impl core::error::Error for wechat_protocol::ServiceRejected | impl | -
 impl core::error::Error for wechat_protocol::calls::audio_packet::LiveMediaError | impl | -
 impl core::error::Error for wechat_protocol::calls::host_transport::CallHostRpcError | impl | -
 impl core::error::Error for wechat_protocol::calls::host_transport::CallLiveSyncInterrupted | impl | -
+impl core::error::Error for wechat_protocol::media::CdnDownloadFailure | impl | -
 impl core::error::Error for wechat_protocol::media::ChannelsDownloadFailure | impl | -
 impl core::error::Error for wechat_protocol::media::LargeFileDownloadError | impl | -
 impl core::error::Error for wechat_protocol::media::LargeFileUploadFailure | impl | -
@@ -4083,6 +4154,8 @@ impl core::fmt::Debug for wechat_protocol::forward::RecordReferMsgItem | impl | 
 impl core::fmt::Debug for wechat_protocol::forward::RecordWebUrlItem | impl | -
 impl core::fmt::Debug for wechat_protocol::location::StaticLocation | impl | -
 impl core::fmt::Debug for wechat_protocol::media::CdnConfig | impl | -
+impl core::fmt::Debug for wechat_protocol::media::CdnDownloadFailure | impl | -
+impl core::fmt::Debug for wechat_protocol::media::CdnDownloadFailureCause | impl | -
 impl core::fmt::Debug for wechat_protocol::media::CdnRangeProbe | impl | -
 impl core::fmt::Debug for wechat_protocol::media::ChannelsDownloadFacts | impl | -
 impl core::fmt::Debug for wechat_protocol::media::ChannelsDownloadFailure | impl | -
@@ -4105,6 +4178,8 @@ impl core::fmt::Debug for wechat_protocol::media::TpMediaDescriptor | impl | -
 impl core::fmt::Debug for wechat_protocol::media::VideoRepresentationMismatch | impl | -
 impl core::fmt::Debug for wechat_protocol::media::VoiceCdnDescriptor | impl | -
 impl core::fmt::Debug for wechat_protocol::media_send::MediaGroup | impl | -
+impl core::fmt::Debug for wechat_protocol::media_send::MediaQuote | impl | -
+impl core::fmt::Debug for wechat_protocol::media_send::MediaSendOptions | impl | -
 impl core::fmt::Debug for wechat_protocol::media_send::MediaSendResult | impl | -
 impl core::fmt::Debug for wechat_protocol::media_send::SendStatus | impl | -
 impl core::fmt::Debug for wechat_protocol::moments::CommentKind | impl | -
@@ -4179,6 +4254,7 @@ impl core::fmt::Debug for wechat_protocol::red_packets::RedPacketRealNameInfo | 
 impl core::fmt::Debug for wechat_protocol::red_packets::RedPacketReceiveReply | impl | -
 impl core::fmt::Debug for wechat_protocol::red_packets::RedPacketRef | impl | -
 impl core::fmt::Debug for wechat_protocol::sticker_packs::StickerPackFeed | impl | -
+impl core::fmt::Debug for wechat_protocol::sticker_send::StickerChunkSize | impl | -
 impl core::fmt::Debug for wechat_protocol::sticker_upload::StickerUploadAcknowledgement | impl | -
 impl core::fmt::Debug for wechat_protocol::transport::CertificateNameMismatch | impl | -
 impl core::fmt::Debug for wechat_protocol::transport::DestinationPolicy | impl | -
@@ -4215,12 +4291,14 @@ impl core::fmt::Display for wechat_protocol::StickerPackId | impl | -
 impl core::fmt::Display for wechat_protocol::calls::audio_packet::LiveMediaError | impl | -
 impl core::fmt::Display for wechat_protocol::calls::host_transport::CallHostRpcError | impl | -
 impl core::fmt::Display for wechat_protocol::calls::host_transport::CallLiveSyncInterrupted | impl | -
+impl core::fmt::Display for wechat_protocol::media::CdnDownloadFailure | impl | -
 impl core::fmt::Display for wechat_protocol::media::ChannelsDownloadFailure | impl | -
 impl core::fmt::Display for wechat_protocol::media::LargeFileDownloadError | impl | -
 impl core::fmt::Display for wechat_protocol::media::LargeFileUploadFailure | impl | -
 impl core::fmt::Display for wechat_protocol::media::RangeUnsupported | impl | -
 impl core::fmt::Display for wechat_protocol::media::VideoRepresentationMismatch | impl | -
 impl core::fmt::Display for wechat_protocol::media_send::MediaGroup | impl | -
+impl core::fmt::Display for wechat_protocol::media_send::MediaQuote | impl | -
 impl core::fmt::Display for wechat_protocol::moments::SnsCarrierUnsupported | impl | -
 impl core::fmt::Display for wechat_protocol::moments::SnsRouteStale | impl | -
 impl core::fmt::Display for wechat_protocol::openim::OpenImServiceError | impl | -
@@ -4240,6 +4318,8 @@ impl core::hash::Hash for wechat_protocol::favorites::FavoriteSyncScene | impl |
 impl core::hash::Hash for wechat_protocol::favorites::FavoriteSyncSelector | impl | -
 impl core::hash::Hash for wechat_protocol::favorites::FavoriteTagOperation | impl | -
 impl core::hash::Hash for wechat_protocol::media_send::MediaGroup | impl | -
+impl core::hash::Hash for wechat_protocol::media_send::MediaQuote | impl | -
+impl core::hash::Hash for wechat_protocol::media_send::MediaSendOptions | impl | -
 impl core::hash::Hash for wechat_protocol::typing::TypingStatus | impl | -
 impl core::marker::Copy for wechat_protocol::AccountInterrupted | impl | -
 impl core::marker::Copy for wechat_protocol::AccountLifecycle | impl | -
@@ -4288,6 +4368,8 @@ impl core::marker::Copy for wechat_protocol::favorites::FavoriteSourceType | imp
 impl core::marker::Copy for wechat_protocol::favorites::FavoriteSyncScene | impl | -
 impl core::marker::Copy for wechat_protocol::favorites::FavoriteSyncSelector | impl | -
 impl core::marker::Copy for wechat_protocol::favorites::FavoriteTagOperation | impl | -
+impl core::marker::Copy for wechat_protocol::media::CdnDownloadFailure | impl | -
+impl core::marker::Copy for wechat_protocol::media::CdnDownloadFailureCause | impl | -
 impl core::marker::Copy for wechat_protocol::media::CdnLocation | impl | -
 impl core::marker::Copy for wechat_protocol::media::LargeCdnRoute | impl | -
 impl core::marker::Copy for wechat_protocol::media::LargeFileDownloadControl | impl | -
@@ -4298,6 +4380,8 @@ impl core::marker::Copy for wechat_protocol::media::MediaQuality | impl | -
 impl core::marker::Copy for wechat_protocol::media::SourceEvidence | impl | -
 impl core::marker::Copy for wechat_protocol::media::VideoRepresentationMismatch | impl | -
 impl core::marker::Copy for wechat_protocol::media_send::MediaGroup | impl | -
+impl core::marker::Copy for wechat_protocol::media_send::MediaQuote | impl | -
+impl core::marker::Copy for wechat_protocol::media_send::MediaSendOptions | impl | -
 impl core::marker::Copy for wechat_protocol::moments::CommentKind | impl | -
 impl core::marker::Copy for wechat_protocol::moments::ObjectOp | impl | -
 impl core::marker::Copy for wechat_protocol::moments::SnsActionKind | impl | -
@@ -4316,6 +4400,7 @@ impl core::marker::Copy for wechat_protocol::payments::TransferAction | impl | -
 impl core::marker::Copy for wechat_protocol::payments::TransferState | impl | -
 impl core::marker::Copy for wechat_protocol::push::Notification | impl | -
 impl core::marker::Copy for wechat_protocol::sticker_packs::StickerPackFeed | impl | -
+impl core::marker::Copy for wechat_protocol::sticker_send::StickerChunkSize | impl | -
 impl core::marker::Copy for wechat_protocol::transport::DestinationPolicy | impl | -
 impl core::marker::Copy for wechat_protocol::transport::HttpMethod | impl | -
 impl core::marker::Copy for wechat_protocol::transport::ReadOutcome | impl | -
@@ -4450,6 +4535,8 @@ impl core::marker::StructuralPartialEq for wechat_protocol::forward::RecordLocat
 impl core::marker::StructuralPartialEq for wechat_protocol::forward::RecordReferMsgItem | impl | -
 impl core::marker::StructuralPartialEq for wechat_protocol::forward::RecordWebUrlItem | impl | -
 impl core::marker::StructuralPartialEq for wechat_protocol::location::StaticLocation | impl | -
+impl core::marker::StructuralPartialEq for wechat_protocol::media::CdnDownloadFailure | impl | -
+impl core::marker::StructuralPartialEq for wechat_protocol::media::CdnDownloadFailureCause | impl | -
 impl core::marker::StructuralPartialEq for wechat_protocol::media::CdnRangeProbe | impl | -
 impl core::marker::StructuralPartialEq for wechat_protocol::media::ChannelsDownloadFacts | impl | -
 impl core::marker::StructuralPartialEq for wechat_protocol::media::ChannelsRangeHead | impl | -
@@ -4463,6 +4550,8 @@ impl core::marker::StructuralPartialEq for wechat_protocol::media::RangeUnsuppor
 impl core::marker::StructuralPartialEq for wechat_protocol::media::SourceEvidence | impl | -
 impl core::marker::StructuralPartialEq for wechat_protocol::media::VideoRepresentationMismatch | impl | -
 impl core::marker::StructuralPartialEq for wechat_protocol::media_send::MediaGroup | impl | -
+impl core::marker::StructuralPartialEq for wechat_protocol::media_send::MediaQuote | impl | -
+impl core::marker::StructuralPartialEq for wechat_protocol::media_send::MediaSendOptions | impl | -
 impl core::marker::StructuralPartialEq for wechat_protocol::media_send::SendStatus | impl | -
 impl core::marker::StructuralPartialEq for wechat_protocol::moments::CommentKind | impl | -
 impl core::marker::StructuralPartialEq for wechat_protocol::moments::CommentRequest | impl | -
@@ -4545,6 +4634,7 @@ impl core::marker::StructuralPartialEq for wechat_protocol::red_packets::RedPack
 impl core::marker::StructuralPartialEq for wechat_protocol::red_packets::RedPacketRealNameInfo | impl | -
 impl core::marker::StructuralPartialEq for wechat_protocol::red_packets::RedPacketReceiveReply | impl | -
 impl core::marker::StructuralPartialEq for wechat_protocol::red_packets::RedPacketRef | impl | -
+impl core::marker::StructuralPartialEq for wechat_protocol::sticker_send::StickerChunkSize | impl | -
 impl core::marker::StructuralPartialEq for wechat_protocol::transport::CertificateNameMismatch | impl | -
 impl core::marker::StructuralPartialEq for wechat_protocol::transport::DestinationPolicy | impl | -
 impl core::marker::StructuralPartialEq for wechat_protocol::transport::HttpMethod | impl | -
@@ -4691,6 +4781,7 @@ impl serde_core::de::Deserialize<'de> for wechat_protocol::media::CdnLocation | 
 impl serde_core::de::Deserialize<'de> for wechat_protocol::media::MediaDescriptor | impl<'de> | -
 impl serde_core::de::Deserialize<'de> for wechat_protocol::media::MediaQuality | impl<'de> | -
 impl serde_core::de::Deserialize<'de> for wechat_protocol::media::PreparedImageUpload | impl<'de> | -
+impl serde_core::de::Deserialize<'de> for wechat_protocol::media::PreparedStandardImageUpload | impl<'de> | -
 impl serde_core::de::Deserialize<'de> for wechat_protocol::media::PreparedUpload | impl<'de> | -
 impl serde_core::de::Deserialize<'de> for wechat_protocol::media::PreparedVariant | impl<'de> | -
 impl serde_core::de::Deserialize<'de> for wechat_protocol::media::PreparedVideoUpload | impl<'de> | -
@@ -4701,6 +4792,7 @@ impl serde_core::de::Deserialize<'de> for wechat_protocol::media::UploadedMedia 
 impl serde_core::de::Deserialize<'de> for wechat_protocol::media::UploadedVideo | impl<'de> | -
 impl serde_core::de::Deserialize<'de> for wechat_protocol::media::VoiceCdnDescriptor | impl<'de> | -
 impl serde_core::de::Deserialize<'de> for wechat_protocol::media_send::MediaGroup | impl<'de> | -
+impl serde_core::de::Deserialize<'de> for wechat_protocol::media_send::MediaQuote | impl<'de> | -
 impl serde_core::de::Deserialize<'de> for wechat_protocol::media_send::MediaSendResult | impl<'de> | -
 impl serde_core::de::Deserialize<'de> for wechat_protocol::media_send::SendStatus | impl<'de> | -
 impl serde_core::de::Deserialize<'de> for wechat_protocol::mmtls::ShortSession | impl<'de> | -
@@ -4871,6 +4963,7 @@ impl serde_core::ser::Serialize for wechat_protocol::media::CdnLocation | impl |
 impl serde_core::ser::Serialize for wechat_protocol::media::MediaDescriptor | impl | -
 impl serde_core::ser::Serialize for wechat_protocol::media::MediaQuality | impl | -
 impl serde_core::ser::Serialize for wechat_protocol::media::PreparedImageUpload | impl | -
+impl serde_core::ser::Serialize for wechat_protocol::media::PreparedStandardImageUpload | impl | -
 impl serde_core::ser::Serialize for wechat_protocol::media::PreparedUpload | impl | -
 impl serde_core::ser::Serialize for wechat_protocol::media::PreparedVariant | impl | -
 impl serde_core::ser::Serialize for wechat_protocol::media::PreparedVideoUpload | impl | -
@@ -4881,6 +4974,7 @@ impl serde_core::ser::Serialize for wechat_protocol::media::UploadedMedia | impl
 impl serde_core::ser::Serialize for wechat_protocol::media::UploadedVideo | impl | -
 impl serde_core::ser::Serialize for wechat_protocol::media::VoiceCdnDescriptor | impl | -
 impl serde_core::ser::Serialize for wechat_protocol::media_send::MediaGroup | impl | -
+impl serde_core::ser::Serialize for wechat_protocol::media_send::MediaQuote | impl | -
 impl serde_core::ser::Serialize for wechat_protocol::media_send::MediaSendResult | impl | -
 impl serde_core::ser::Serialize for wechat_protocol::media_send::SendStatus | impl | -
 impl serde_core::ser::Serialize for wechat_protocol::mmtls::ShortSession | impl | -
@@ -5190,6 +5284,7 @@ struct wechat_protocol::forward::RecordWebUrlItem | struct { public fields } | W
 struct wechat_protocol::location::StaticLocation | #[non_exhaustive] struct { public fields } | A static location pin as sent. The coordinates are not converted and their coordinate system is not established.
 struct wechat_protocol::media::CdnClient | struct { private fields } | MISSING DOC
 struct wechat_protocol::media::CdnConfig | struct { public fields } | MISSING DOC
+struct wechat_protocol::media::CdnDownloadFailure | #[non_exhaustive] struct { public fields } | Where a CDN download stopped and why. Holds only fixed numeric controls, byte offsets/lengths, and boolean flags: no URLs, keys, digests, or payload bytes.
 struct wechat_protocol::media::CdnLocation | struct { public fields } | MISSING DOC
 struct wechat_protocol::media::CdnRangeProbe | #[non_exhaustive] struct { public fields } | Verified plaintext geometry, variant fingerprint and leading bytes from probing an AES-128-ECB CDN object before streaming byte ranges.
 struct wechat_protocol::media::ChannelsDownloadFacts | struct { public fields } | What the CDN delivered, kept for checks and failure diagnostics. Holds no address, token or key.
@@ -5202,9 +5297,10 @@ struct wechat_protocol::media::FileUploadSource | #[cfg(not(target_arch = \"wasm
 struct wechat_protocol::media::LargeFileUploadFailure | struct { public fields } | Where a large-file CDN upload stopped and why. It is attached to the upload's error and holds only fixed values: no server text, addresses, keys or file data.
 struct wechat_protocol::media::MediaDescriptor | struct { public fields } | MISSING DOC
 struct wechat_protocol::media::PreparedAsyncUpload | struct { private fields } | One object ready to upload from an [`AsyncUploadSource`]. Plaintext is read in steps as each ciphertext chunk is sent; its length, MD5, and SHA-256 are verified incrementally, and the final block is emitted only when every byte matched the expected digests. Persist the key and file key before the first upload request, as for [`PreparedUpload`].
-struct wechat_protocol::media::PreparedImageUpload | struct { public fields } | MISSING DOC
+struct wechat_protocol::media::PreparedImageUpload | struct { public fields } | An image to send with an original: the original, its standard copy and its thumbnail.
+struct wechat_protocol::media::PreparedStandardImageUpload | struct { public fields } | An image to send without an original: its standard copy, which the upload carries as `filetype` 2, and its thumbnail.
 struct wechat_protocol::media::PreparedUpload | struct { public fields } | MISSING DOC
-struct wechat_protocol::media::PreparedVariant | struct { public fields } | MISSING DOC
+struct wechat_protocol::media::PreparedVariant | struct { public fields } | One copy of an image carried inside the upload of another: a standard copy or thumbnail.
 struct wechat_protocol::media::PreparedVideoUpload | struct { public fields } | MISSING DOC
 struct wechat_protocol::media::RangeUnsupported | struct { private fields } | The remote CDN rejected an out-of-order byte range request, so callers should fall back to downloading the complete object.
 struct wechat_protocol::media::SourceEvidence | struct { public fields } | How an optional reply value relates to the selected message tuple and to the bytes actually delivered. Values are compared, never retained.
@@ -5216,6 +5312,8 @@ struct wechat_protocol::media::UploadedVideo | struct { public fields } | MISSIN
 struct wechat_protocol::media::VideoRepresentationMismatch | struct { public fields } | A complete video transfer at or below the ordinary transfer threshold decrypted successfully but did not match the selected message tuple. The download is still rejected. Only fixed numeric controls and comparison results are kept, so a caller can store a diagnostic without reply bytes or digests. Fields use wire key names; their meanings are not established.
 struct wechat_protocol::media::VoiceCdnDescriptor | struct { public fields } | Descriptor for an incoming voice note downloaded over WeChat CDN (`filetype = 15`).
 struct wechat_protocol::media_send::MediaGroup | struct { private fields } | One set of photos and videos that WeChat shows together. Every item of the set is sent with the same value.
+struct wechat_protocol::media_send::MediaQuote | struct { private fields } | Compact reply reference to an earlier saved message, carried in `<extcommoninfo><refermsg>` by a photo, video, voice or sticker reply.
+struct wechat_protocol::media_send::MediaSendOptions | struct { private fields } | Optional `<extcommoninfo>` metadata attached to an outgoing photo or video: a media set, a compact reply reference, or both on the first item of a replying set.
 struct wechat_protocol::media_send::MediaSendResult | struct { public fields } | MISSING DOC
 struct wechat_protocol::media_send::VoiceUpload | struct<'a> { private fields } | One voice note submitted through `uploadvoice`. A note of at most [`VOICE_UPLOAD_CHUNK_BYTES`] uses a single request with the end flag set. A larger note is sent as consecutive byte ranges (offset/length) under the same client message ID; only the last range sets the end flag, and later ranges carry a server message ID returned for an earlier range. Each range is submitted once: an error after any submission is an uncertain outcome.
 struct wechat_protocol::mmtls::AsyncSession | struct { private fields } | Asynchronous MMTLS long-link session backed by a pluggable [`AsyncByteStream`].
@@ -5552,6 +5650,26 @@ variant wechat_protocol::favorites::FavoriteSyncSelector::Items | - | Favorite i
 variant wechat_protocol::favorites::FavoriteSyncSelector::Tags | - | Favorite tags: ids, names and deletion.
 variant wechat_protocol::favorites::FavoriteTagOperation::Bind | - | Add the tag to the item.
 variant wechat_protocol::favorites::FavoriteTagOperation::Unbind | - | Remove the tag from the item. Removing a tag from its last item deletes the tag on the server; the deletion arrives on the tag stream.
+variant wechat_protocol::media::CdnDownloadFailureCause::EmptyPayload | - | The reply payload `filedata` was empty.
+variant wechat_protocol::media::CdnDownloadFailureCause::MissingResponseDigest | - | A server-selected video reply omitted or returned a malformed `rawfilemd5`.
+variant wechat_protocol::media::CdnDownloadFailureCause::PlaintextLimitExceeded | - | Decrypted plaintext exceeded the transfer plaintext limit.
+variant wechat_protocol::media::CdnDownloadFailureCause::RangeBoundsInconsistent | - | The reply `rangeend` or `filedata` length was inconsistent with the requested range or total size.
+variant wechat_protocol::media::CdnDownloadFailureCause::RangeStartMismatch | - | The reply `rangestart` did not match the expected ciphertext offset.
+variant wechat_protocol::media::CdnDownloadFailureCause::ReplyEmpty | - | The CDN returned an empty HTTP 200 body after transport retries were exhausted.
+variant wechat_protocol::media::CdnDownloadFailureCause::ReplyFieldInvalid | - | A required CDN reply field was missing or malformed.
+variant wechat_protocol::media::CdnDownloadFailureCause::ReplyTooLarge | - | The CDN reply body exceeded the maximum allowed size.
+variant wechat_protocol::media::CdnDownloadFailureCause::ReplyUnreadable | - | The CDN returned an unparseable HTTP 200 body after transport retries were exhausted.
+variant wechat_protocol::media::CdnDownloadFailureCause::RepresentationFieldChanged | - | A non-zero `substituteftype` or `rsppicformat` changed between ranges of the same transfer.
+variant wechat_protocol::media::CdnDownloadFailureCause::ResponseDigestChanged | - | The server-reported `rawfilemd5` changed between ranges of the same transfer.
+variant wechat_protocol::media::CdnDownloadFailureCause::SequenceMismatch | - | The reply `seq` field did not match the requested sequence number.
+variant wechat_protocol::media::CdnDownloadFailureCause::ShortStrictChunk | - | A strict transfer returned fewer bytes than the requested chunk size before EOF.
+variant wechat_protocol::media::CdnDownloadFailureCause::TotalSizeChanged | - | The reply `totalsize` changed between ranges of the same transfer.
+variant wechat_protocol::media::CdnDownloadFailureCause::TotalSizeExpectedMismatch | - | The reply `totalsize` disagreed with the expected ciphertext size.
+variant wechat_protocol::media::CdnDownloadFailureCause::TotalSizeOutOfRange | - | The reply `totalsize` was zero or exceeded the transfer ciphertext limit.
+variant wechat_protocol::media::CdnDownloadFailureCause::TransferIncomplete | - | The transfer ended before reaching the reported ciphertext total or had invalid ciphertext framing.
+variant wechat_protocol::media::CdnDownloadFailureCause::UnsupportedVideoControl | - | A server-selected video reply carried an unknown field or unsupported control/representation value.
+variant wechat_protocol::media::CdnDownloadFailureCause::VideoResponseSizeInvalid | - | A server-selected video reply reported an invalid or changing `rawfilesize`.
+variant wechat_protocol::media::CdnDownloadFailureCause::VideoSelectionChanged | - | Whether the CDN served a server-selected video representation changed mid-transfer.
 variant wechat_protocol::media::LargeCdnRoute::Download | - | MISSING DOC
 variant wechat_protocol::media::LargeCdnRoute::Upload | - | MISSING DOC
 variant wechat_protocol::media::LargeCdnRoute::VideoDownload | - | MISSING DOC
@@ -5650,6 +5768,8 @@ variant wechat_protocol::protobuf::Value::Fixed64 | ([u8; 8]) | MISSING DOC
 variant wechat_protocol::protobuf::Value::Varint | (u64) | MISSING DOC
 variant wechat_protocol::sticker_packs::StickerPackFeed::Added | - | Complete account membership, including packs absent from the public feed.
 variant wechat_protocol::sticker_packs::StickerPackFeed::Catalog | - | Available public feed; reaching its end does not imply a global inventory.
+variant wechat_protocol::sticker_send::StickerChunkSize::LongLink | - | 128 KiB on a persistent connection, split across MMTLS records as needed.
+variant wechat_protocol::sticker_send::StickerChunkSize::Standard | - | 8 KiB, used by short links and the default push method.
 variant wechat_protocol::transport::DestinationPolicy::PublicOnly | - | Require every address a host resolves to, and any IP address written in the URL, to be a public unicast address, and connect only to those checked addresses. A refused destination fails with [`TransportError::DestinationNotAllowed`] before any connection is made. Use this for media URLs carried in messages: avatars, stickers, link thumbnails, Enterprise WeChat media and Channels videos.
 variant wechat_protocol::transport::DestinationPolicy::System | - | Connect to whatever the system resolver returns. Use this for WeChat service endpoints that `wechat-protocol` validates itself: MMTLS short links on allowlisted hosts and CDN addresses from a server-signed configuration.
 variant wechat_protocol::transport::HttpMethod::Get | - | HTTP `GET`.
